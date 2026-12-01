@@ -331,6 +331,38 @@ for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
   }
 }
 
+test('concurrent rejected writes cannot change users observed by readers', async ({ request }) => {
+  const user = { id: 1, name: 'Ada Lovelace', role: 'QA Engineer' };
+  const writes = ['POST', 'PUT', 'PATCH', 'DELETE'].flatMap((method) =>
+    ['/users', '/users/1'].map((path) => ({ method, path })),
+  );
+  await Promise.all(writes.map(async ({ method, path }, index) => {
+    const [writeResponse, listResponse, detailResponse] = await Promise.all([
+      request.fetch(path, {
+        method,
+        data: { id: index + 2, name: `Replacement ${index}`, role: 'Administrator' },
+      }),
+      request.get('/users'),
+      request.get('/users/1'),
+    ]);
+
+    expectJsonResponse(writeResponse, 405, { error: 'Method not allowed' });
+    expect(writeResponse.headers().allow).toBe('GET, HEAD, OPTIONS');
+    expect(await writeResponse.json()).toEqual({ error: 'Method not allowed' });
+    expectJsonResponse(listResponse, 200, [user]);
+    expect(await listResponse.json()).toEqual([user]);
+    expectJsonResponse(detailResponse, 200, user);
+    expect(await detailResponse.json()).toEqual(user);
+  }));
+
+  const finalList = await request.get('/users');
+  expectJsonResponse(finalList, 200, [user]);
+  expect(await finalList.json()).toEqual([user]);
+  const finalDetail = await request.get('/users/1');
+  expectJsonResponse(finalDetail, 200, user);
+  expect(await finalDetail.json()).toEqual(user);
+});
+
 for (const method of ['GET', 'HEAD', 'POST', 'OPTIONS']) {
   test(`rejects a malformed ${method} request URL without stopping the API`, async ({ request, baseURL }) => {
     const response = await new Promise((resolve, reject) => {
