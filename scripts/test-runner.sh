@@ -63,8 +63,10 @@ check_exit 7 9 7
 printf '%s\n' 'Runner exit codes, cleanup, and project directory checks passed.'
 
 check_term() {
+  up_exit=$1
+  down_exit=$2
   : > "$test_dir/calls"
-  PATH="$test_dir:$PATH" UP_EXIT=0 DOWN_EXIT="$1" UP_WAIT=3 \
+  PATH="$test_dir:$PATH" UP_EXIT="$up_exit" DOWN_EXIT="$down_exit" UP_WAIT=3 \
     CALL_LOG="$test_dir/calls" sh "$project_dir/scripts/run-tests.sh" &
   runner_pid=$!
 
@@ -87,7 +89,8 @@ check_term() {
     actual_exit=$?
   fi
   if [ "$actual_exit" -ne 143 ]; then
-    printf 'SIGTERM: expected exit 143, got %s\n' "$actual_exit" >&2
+    printf 'SIGTERM up=%s down=%s: expected exit 143, got %s\n' \
+      "$up_exit" "$down_exit" "$actual_exit" >&2
     exit 1
   fi
   cmp "$test_dir/expected" "$test_dir/calls"
@@ -95,8 +98,10 @@ check_term() {
 
 case "$(uname -s)" in
   Linux)
-    check_term 0
-    check_term 9
+    check_term 0 0
+    check_term 0 9
+    check_term 7 0
+    check_term 7 9
     printf '%s\n' 'SIGTERM cleanup and exit-code checks passed.'
     ;;
   *) printf '%s\n' 'SIGTERM checks require Linux; ordinary exit-code checks passed.' ;;
