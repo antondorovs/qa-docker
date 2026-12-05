@@ -436,16 +436,25 @@ test('mixed responses preserve framing on a reused HTTP connection', async ({ ba
     { method: 'GET', path: '/missing', status: 404, payload: { error: 'Not found' } },
     { method: 'HEAD', path: '/missing', status: 404, payload: { error: 'Not found' } },
     { method: 'OPTIONS', path: '/missing', status: 404, payload: { error: 'Not found' } },
-    { method: 'POST', path: '/users/1', status: 405, payload: { error: 'Method not allowed' } },
+    {
+      method: 'POST', path: '/users/1', status: 405,
+      payload: { error: 'Method not allowed' },
+      data: JSON.stringify({ id: 2, name: 'Replacement User', role: 'Administrator' }),
+    },
     { method: 'GET', path: '/users/1', status: 200, payload: user },
+    { method: 'GET', path: '/users', status: 200, payload: [user] },
   ];
   let connection;
 
   try {
-    for (const { method, path, status, payload } of cases) {
+    for (const { method, path, status, payload, data } of cases) {
       const response = await new Promise((resolve, reject) => {
         const outgoing = http.request(new URL(path, baseURL), {
           agent, method, timeout: 5000,
+          headers: data ? {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(data),
+          } : {},
         }, (incoming) => {
           const socket = incoming.socket;
           const chunks = [];
@@ -460,7 +469,7 @@ test('mixed responses preserve framing on a reused HTTP connection', async ({ ba
         });
         outgoing.on('error', reject);
         outgoing.on('timeout', () => outgoing.destroy(new Error('Request timed out')));
-        outgoing.end();
+        outgoing.end(data);
       });
 
       connection ??= response.socket;
