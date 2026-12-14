@@ -320,7 +320,7 @@ for (const pathname of ['/missing', '/constructor', '/toString', '/__proto__']) 
 }
 
 for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
-  for (const pathname of ['/health', '/users', '/users/1', '/missing']) {
+  for (const pathname of ['/health', '/ready', '/users', '/users/1', '/missing']) {
     test(`rejects unsupported ${method} requests to ${pathname}`, async ({ request }) => {
       const response = await request.fetch(pathname, {
         method,
@@ -333,6 +333,13 @@ for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
       expectJsonResponse(response, 405, expectedPayload);
       expect(response.headers().allow).toBe('GET, HEAD, OPTIONS');
       expect(await response.json()).toEqual(expectedPayload);
+
+      if (pathname === '/ready') {
+        const readiness = await request.get('/ready');
+        const expectedReadiness = { ready: true, service: expectedServiceName };
+        expectJsonResponse(readiness, 200, expectedReadiness);
+        expect(await readiness.json()).toEqual(expectedReadiness);
+      }
 
       const userResponse = await request.get('/users/1');
       expect(userResponse.status()).toBe(200);
