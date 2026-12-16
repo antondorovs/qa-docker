@@ -30,7 +30,9 @@ const server = http.createServer((request, response) => {
   const methodAllowed = request.method === 'GET' || isHeadRequest || isOptionsRequest;
   let parsedUrl;
   try {
-    parsedUrl = new URL(request.url, 'http://localhost');
+    parsedUrl = request.url.startsWith('/')
+      ? new URL(`http://localhost${request.url}`)
+      : new URL(request.url, 'http://localhost');
   } catch {
     parsedUrl = null;
   }

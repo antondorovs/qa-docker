@@ -413,6 +413,47 @@ test('concurrent rejected writes cannot change users observed by readers', async
   expect(await finalDetail.json()).toEqual(user);
 });
 
+for (const pathname of ['//probe/ready', '//probe/users/1']) {
+  test(`leading double-slash path ${pathname} cannot alias a registered route`, async ({ request, baseURL }) => {
+    const target = new URL(baseURL);
+    for (const method of ['GET', 'HEAD', 'OPTIONS']) {
+      const response = await new Promise((resolve, reject) => {
+        const outgoing = http.request({
+          hostname: target.hostname, port: target.port, method,
+          path: pathname, timeout: 5000,
+        }, (incoming) => {
+          const chunks = [];
+          incoming.on('data', (chunk) => chunks.push(chunk));
+          incoming.on('error', reject);
+          incoming.on('end', () => resolve({
+            status: () => incoming.statusCode,
+            headers: () => incoming.headers,
+            body: Buffer.concat(chunks).toString('utf8'),
+          }));
+        });
+        outgoing.on('error', reject);
+        outgoing.on('timeout', () => outgoing.destroy(new Error('Request timed out')));
+        outgoing.end();
+      });
+      const expectedPayload = { error: 'Not found' };
+      expectJsonResponse(response, 404, expectedPayload);
+      if (method === 'OPTIONS') {
+        expect(response.headers().allow).toBe('GET, HEAD, OPTIONS');
+      }
+      if (method === 'HEAD') {
+        expect(response.body).toBe('');
+      } else {
+        expect(JSON.parse(response.body)).toEqual(expectedPayload);
+      }
+    }
+
+    const readiness = await request.get('/ready');
+    const expectedReadiness = { ready: true, service: expectedServiceName };
+    expectJsonResponse(readiness, 200, expectedReadiness);
+    expect(await readiness.json()).toEqual(expectedReadiness);
+  });
+}
+
 for (const method of ['GET', 'HEAD', 'POST', 'OPTIONS']) {
   test(`rejects a malformed ${method} request URL without stopping the API`, async ({ request, baseURL }) => {
     const response = await new Promise((resolve, reject) => {
