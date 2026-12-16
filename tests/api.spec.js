@@ -472,6 +472,8 @@ test('mixed responses preserve framing on a reused HTTP connection', async ({ ba
       payload: { error: 'Method not allowed' },
       data: JSON.stringify({ id: 2, name: 'Replacement User', role: 'Administrator' }),
     },
+    { method: 'GET', path: 'http://[', status: 400, payload: { error: 'Invalid request URL' } },
+    { method: 'HEAD', path: 'http://[', status: 400, payload: { error: 'Invalid request URL' } },
     { method: 'GET', path: '/users/1', status: 200, payload: user },
     { method: 'GET', path: '/users', status: 200, payload: [user] },
   ];
@@ -480,8 +482,8 @@ test('mixed responses preserve framing on a reused HTTP connection', async ({ ba
   try {
     for (const { method, path, status, payload, data } of cases) {
       const response = await new Promise((resolve, reject) => {
-        const outgoing = http.request(new URL(path, baseURL), {
-          agent, method, timeout: 5000,
+        const outgoing = http.request(new URL(baseURL), {
+          agent, method, path, timeout: 5000,
           headers: data ? {
             'Content-Type': 'application/json',
             'Content-Length': Buffer.byteLength(data),
