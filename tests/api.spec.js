@@ -286,6 +286,30 @@ for (const pathname of ['/users/2', '/users/01', '/users/1/', '/users/1/details'
   }
 }
 
+for (const pathname of ['/ready/', '/ready/details', '/Ready']) {
+  for (const method of ['GET', 'HEAD', 'OPTIONS']) {
+    test(`unregistered readiness path ${pathname} returns 404 for ${method}`, async ({ request }) => {
+      const response = await request.fetch(pathname, { method });
+      const expectedPayload = { error: 'Not found' };
+
+      expectJsonResponse(response, 404, expectedPayload);
+      if (method === 'OPTIONS') {
+        expect(response.headers().allow).toBe('GET, HEAD, OPTIONS');
+      }
+      if (method === 'HEAD') {
+        expect(await response.body()).toHaveLength(0);
+      } else {
+        expect(await response.json()).toEqual(expectedPayload);
+      }
+
+      const readiness = await request.get('/ready');
+      const expectedReadiness = { ready: true, service: expectedServiceName };
+      expectJsonResponse(readiness, 200, expectedReadiness);
+      expect(await readiness.json()).toEqual(expectedReadiness);
+    });
+  }
+}
+
 for (const pathname of ['/constructor', '/toString', '/__proto__']) {
   for (const method of ['GET', 'OPTIONS']) {
     test(`returns 404 for ${method} object property path ${pathname}`, async ({ request }) => {
