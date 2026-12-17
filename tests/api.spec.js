@@ -513,6 +513,15 @@ test('mixed responses preserve framing on a reused HTTP connection', async ({ ba
       payload: { error: 'Method not allowed' },
       data: JSON.stringify({ id: 2, name: 'Replacement User', role: 'Administrator' }),
     },
+    {
+      method: 'POST', path: '/ready', status: 405,
+      payload: { error: 'Method not allowed' },
+      data: ['{"ready":false,', '"service":"replacement"}'],
+    },
+    {
+      method: 'GET', path: '/ready', status: 200,
+      payload: { ready: true, service: expectedServiceName },
+    },
     { method: 'GET', path: 'http://[', status: 400, payload: { error: 'Invalid request URL' } },
     { method: 'HEAD', path: 'http://[', status: 400, payload: { error: 'Invalid request URL' } },
     { method: 'GET', path: '/users/1', status: 200, payload: user },
@@ -527,7 +536,9 @@ test('mixed responses preserve framing on a reused HTTP connection', async ({ ba
           agent, method, path, timeout: 5000,
           headers: data ? {
             'Content-Type': 'application/json',
-            'Content-Length': Buffer.byteLength(data),
+            ...(Array.isArray(data)
+              ? { 'Transfer-Encoding': 'chunked' }
+              : { 'Content-Length': Buffer.byteLength(data) }),
           } : {},
         }, (incoming) => {
           const socket = incoming.socket;
@@ -543,7 +554,12 @@ test('mixed responses preserve framing on a reused HTTP connection', async ({ ba
         });
         outgoing.on('error', reject);
         outgoing.on('timeout', () => outgoing.destroy(new Error('Request timed out')));
-        outgoing.end(data);
+        if (Array.isArray(data)) {
+          for (const chunk of data) outgoing.write(chunk);
+          outgoing.end();
+        } else {
+          outgoing.end(data);
+        }
       });
 
       connection ??= response.socket;
