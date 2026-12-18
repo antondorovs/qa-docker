@@ -503,6 +503,13 @@ test('mixed responses preserve framing on a reused HTTP connection', async ({ ba
   const user = { id: 1, name: 'Ada Lovelace', role: 'QA Engineer' };
   const cases = [
     { method: 'GET', path: '/health', status: 200, payload: health },
+    { method: 'GET', path: 'http://proxy-target.test/health?source=proxy', status: 200, payload: health },
+    { method: 'HEAD', path: 'http://proxy-target.test/health', status: 200, payload: health },
+    { method: 'OPTIONS', path: 'http://proxy-target.test/health', status: 204 },
+    {
+      method: 'GET', path: 'http://proxy-target.test/missing', status: 404,
+      payload: { error: 'Not found' },
+    },
     { method: 'HEAD', path: '/health', status: 200, payload: health },
     { method: 'OPTIONS', path: '/health', status: 204 },
     { method: 'GET', path: '/missing', status: 404, payload: { error: 'Not found' } },
