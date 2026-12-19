@@ -62,9 +62,11 @@ check_exit 7 9 7
 
 printf '%s\n' 'Runner exit codes, cleanup, and project directory checks passed.'
 
-check_term() {
-  up_exit=$1
-  down_exit=$2
+check_signal() {
+  signal=$1
+  expected_exit=$2
+  up_exit=$3
+  down_exit=$4
   : > "$test_dir/calls"
   PATH="$test_dir:$PATH" UP_EXIT="$up_exit" DOWN_EXIT="$down_exit" UP_WAIT=3 \
     CALL_LOG="$test_dir/calls" sh "$project_dir/scripts/run-tests.sh" &
@@ -82,15 +84,15 @@ check_term() {
     sleep 1
   done
 
-  kill -TERM "$runner_pid"
+  kill -"$signal" "$runner_pid"
   if wait "$runner_pid"; then
     actual_exit=0
   else
     actual_exit=$?
   fi
-  if [ "$actual_exit" -ne 143 ]; then
-    printf 'SIGTERM up=%s down=%s: expected exit 143, got %s\n' \
-      "$up_exit" "$down_exit" "$actual_exit" >&2
+  if [ "$actual_exit" -ne "$expected_exit" ]; then
+    printf 'SIG%s up=%s down=%s: expected exit %s, got %s\n' \
+      "$signal" "$up_exit" "$down_exit" "$expected_exit" "$actual_exit" >&2
     exit 1
   fi
   cmp "$test_dir/expected" "$test_dir/calls"
@@ -98,13 +100,16 @@ check_term() {
 
 case "$(uname -s)" in
   Linux)
-    check_term 0 0
-    check_term 0 9
-    check_term 7 0
-    check_term 7 9
-    printf '%s\n' 'SIGTERM cleanup and exit-code checks passed.'
+    for signal in TERM HUP; do
+      case "$signal" in TERM) expected_exit=143 ;; HUP) expected_exit=129 ;; esac
+      check_signal "$signal" "$expected_exit" 0 0
+      check_signal "$signal" "$expected_exit" 0 9
+      check_signal "$signal" "$expected_exit" 7 0
+      check_signal "$signal" "$expected_exit" 7 9
+      printf 'SIG%s cleanup and exit-code checks passed.\n' "$signal"
+    done
     ;;
-  *) printf '%s\n' 'SIGTERM checks require Linux; ordinary exit-code checks passed.' ;;
+  *) printf '%s\n' 'Signal checks require Linux; ordinary exit-code checks passed.' ;;
 esac
 
 check_validation() {

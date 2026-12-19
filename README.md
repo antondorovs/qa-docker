@@ -51,6 +51,8 @@ The PowerShell helper also preserves these exit codes when PowerShell 7's
 On Linux, the shell helper also cleans up after `SIGTERM` and returns `143`,
 including when cleanup fails. The shell may defer signal handling until the
 foreground Docker command returns.
+It also cleans up after `SIGHUP` (for example, a disconnected terminal session)
+and returns `129`, preserving that status even if cleanup fails.
 
 Check the shell runner's exit codes and cleanup behavior without starting Docker:
 
@@ -70,6 +72,7 @@ commands and project directory when invoked from another working directory.
 The PowerShell checks run each case with native-command errors enabled and disabled.
 On Linux, the shell checks also send `SIGTERM` during a running command and verify
 cleanup with both successful and failing teardown commands.
+They apply the same checks to `SIGHUP` to cover terminal disconnections.
 
 The test and validation helpers resolve the project directory from their own
 location. You can invoke them by absolute path from another working directory;
