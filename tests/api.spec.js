@@ -131,6 +131,28 @@ for (const pathname of ['/users', '/users/1', '/users/2']) {
 }
 
 for (const pathname of ['/users', '/users/1']) {
+  test(`Range requests preserve the complete JSON representation for ${pathname}`, async ({ request }) => {
+    const user = { id: 1, name: 'Ada Lovelace', role: 'QA Engineer' };
+    const expectedPayload = pathname === '/users' ? [user] : user;
+
+    for (const range of ['bytes=0-0', 'bytes=0-1,4-5']) {
+      for (const method of ['GET', 'HEAD']) {
+        const response = await request.fetch(pathname, {
+          method,
+          headers: { Range: range },
+        });
+
+        expectJsonResponse(response, 200, expectedPayload);
+        expect(response.headers()['content-range']).toBeUndefined();
+        if (method === 'HEAD') {
+          expect(await response.body()).toHaveLength(0);
+        } else {
+          expect(await response.json()).toEqual(expectedPayload);
+        }
+      }
+    }
+  });
+
   test(`HEAD preserves the user representation headers for ${pathname}`, async ({ request }) => {
     const user = { id: 1, name: 'Ada Lovelace', role: 'QA Engineer' };
     const expectedPayload = pathname === '/users' ? [user] : user;
