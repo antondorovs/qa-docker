@@ -557,6 +557,7 @@ test('mixed responses preserve framing on a reused HTTP connection', async ({ ba
     { method: 'GET', path: '/users', status: 200, payload: [user] },
   ];
   let connection;
+  const requestIds = new Set();
 
   try {
     for (const { method, path, status, payload, data } of cases) {
@@ -593,6 +594,12 @@ test('mixed responses preserve framing on a reused HTTP connection', async ({ ba
 
       connection ??= response.socket;
       expect(response.socket).toBe(connection);
+      const requestId = response.headers()['x-request-id'];
+      expect(requestId).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+      expect(requestIds.has(requestId)).toBe(false);
+      requestIds.add(requestId);
       if (status === 204) {
         expect(response.status()).toBe(204);
         expect(response.headers()['content-length']).toBeUndefined();
