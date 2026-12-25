@@ -547,6 +547,11 @@ test('mixed responses preserve framing on a reused HTTP connection', async ({ ba
       payload: { error: 'Method not allowed' },
       data: ['{"ready":false,', '"service":"replacement"}'],
     },
+    ...['PUT', 'PATCH', 'DELETE'].map((method) => ({
+      method, path: '/users/1', status: 405,
+      payload: { error: 'Method not allowed' },
+      data: ['{"id":2,"name":"Replacement User",', '"role":"Administrator"}'],
+    })),
     {
       method: 'GET', path: '/ready', status: 200,
       payload: { ready: true, service: expectedServiceName },
