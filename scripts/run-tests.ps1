@@ -3,6 +3,11 @@ $testExitCode = 0
 # Handle Docker exit codes explicitly, including when the caller enables native errors.
 $PSNativeCommandUseErrorActionPreference = $false
 
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+    Write-Error 'Docker command is unavailable. Install Docker and add it to PATH.' -ErrorAction Continue
+    exit 1
+}
+
 Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 
 try {

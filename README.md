@@ -48,6 +48,8 @@ If cleanup also fails, the original test failure takes precedence. When tests
 pass but cleanup fails, the helper returns the cleanup failure instead.
 The PowerShell helper also preserves these exit codes when PowerShell 7's
 `PSNativeCommandUseErrorActionPreference` is enabled by the caller.
+If the Docker command is unavailable, the PowerShell helper returns `1`
+before starting the workflow, regardless of the caller's error preference.
 On Linux, the shell helper also cleans up after `SIGTERM` and returns `143`,
 including when cleanup fails. The shell may defer signal handling until the
 foreground Docker command returns.

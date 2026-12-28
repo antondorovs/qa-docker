@@ -89,6 +89,30 @@ exit /b 99
         }
     }
 
+    foreach ($preference in @('Continue', 'Stop')) {
+        $runner = Join-Path $PSScriptRoot 'run-tests.ps1'
+        $command = @(
+            '$env:PATH = ''''',
+            ('$ErrorActionPreference = ''{0}''' -f $preference),
+            '$global:LASTEXITCODE = 0',
+            ("& '{0}'" -f $runner.Replace("'", "''")),
+            'exit $LASTEXITCODE'
+        ) -join "`n"
+        $encodedCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+        $previousPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            & $powerShell -NoProfile -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand $encodedCommand 2>&1 | Out-Null
+            $actualExit = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $previousPreference
+        }
+        if ($actualExit -ne 1) {
+            throw "Missing Docker with error preference ${preference}: expected exit 1, got $actualExit"
+        }
+    }
+
     Write-Output 'PowerShell runner and validator checks passed.'
 }
 finally {
